@@ -220,8 +220,8 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
   <section class="card">
     <h2>दुकान की स्थिति</h2>
     <div class="seg" id="sts"></div>
-    <button class="btn" id="reset" type="button" style="border-color:var(--line);color:var(--mut)">डेमो फिर से शुरू करें</button>
-    <p class="note">यह डेमो है। इसमें लाइन सिर्फ इसी फोन पर चलती है। असली ऐप में सबके फोन पर एक ही लाइन दिखेगी।</p>
+    <button class="btn" id="reset" type="button" style="border-color:var(--line);color:var(--mut)">लाइन फिर से शुरू करें</button>
+    <p class="note">लाइन सबके फोन पर एक ही दिखती है (इंटरनेट चालू होना चाहिए)। ऊपर का बटन दबाने पर पूरी लाइन खाली हो जाती है।</p>
   </section>
 </main>
 
@@ -235,16 +235,16 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
 <script src="firebase-config.js"></script>
 <script>
 (function(){
-  var KEY="salon-demo-v3", WALK=5;
+  var KEY="salon-v4", WALK=5;
   var SVC=[["बाल कटिंग",60,20],["दाढ़ी",30,10],["बाल और दाढ़ी",80,30]];
   var ST=["नाई जी दुकान पर हैं","नाई जी थोड़ी देर बाहर हैं","दुकान अभी बंद है"];
   var STS=["दुकान पर हूँ","थोड़ी देर बाहर","दुकान बंद"];
   var DOT=["#2BB673","#F2B705","#D62839"];
-  var def=function(){return {cur:12,last:15,q:{12:0,13:1,14:2,15:0},mine:null,cnt:0,sum:0,app:0,idle:false,state:0,cut:Date.now()-24*864e5,sq:{12:1,14:2,15:0}}};
+  var def=function(){return {cur:0,last:0,q:{},mine:null,cnt:0,sum:0,app:0,idle:true,state:0,cut:null,sq:{},hist:{},day:null}};
   var S; try{S=JSON.parse(localStorage.getItem(KEY))||def()}catch(e){S=def()}
   var $=function(id){return document.getElementById(id)};
-  if(!S.cut) S.cut=Date.now()-24*864e5;
-  if(!S.sq) S.sq={12:1,14:2,15:0};
+  if(!S.hist) S.hist={};
+  if(!S.sq) S.sq={};
   var save=function(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
   var say=function(t){$("msg").textContent=t;$("omsg").textContent=t};
   var sv=function(k){return SVC[S.q[k]||0]};
@@ -304,12 +304,14 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
     for(var j=S.cur+1;!S.idle&&j<=S.last;j++){
       var r=el("div","li"); r.append(el("span",null,"नंबर "+j+": "+sv(j)[0]+sty2(j)+", ₹"+sv(j)[1]), el("span","note","बारी करीब "+clock(eta(j)))); r.lastChild.style.margin=0; ol.appendChild(r);
     }
-    var days=Math.floor((Date.now()-S.cut)/864e5);
+    var days=S.cut?Math.floor((Date.now()-S.cut)/864e5):0;
     $("cutbar").style.width=Math.min(100,days/30*100)+"%"; $("cutbar").className=days>=25?"hot":"";
-    $("cutnote").textContent=days>=25?"आपको "+days+" दिन हो गए, कटिंग का समय हो गया। आज ही नंबर ले लीजिए।":"आखिरी कटिंग "+days+" दिन पहले। अगली कटिंग करीब "+(30-days)+" दिन में। (यह हिसाब आपके फोन में ही रहता है।)";
-    var WEEK=[820,640,910,700,1150,1480], DN=["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"], mx=Math.max(S.sum,1480), av=Math.round(WEEK.reduce(function(a,b){return a+b})/6), bs=$("bars"); bs.textContent="";
-    for(var x=0;x<7;x++){var v=x<6?WEEK[x]:S.sum, c2=el("div",x===6?"td":""), bar=el("i"); bar.style.height=Math.round(v/mx*80)+"px"; c2.append(el("span",null,v),bar,el("span",null,DN[new Date(Date.now()-(6-x)*864e5).getDay()])); bs.appendChild(c2)}
-    $("wknote").textContent="पिछले 6 दिन का औसत ₹"+av+" रोज़। "+(S.sum>=av?"वाह! आज औसत से ऊपर हैं।":"आज ₹"+(av-S.sum)+" और हुए तो औसत पूरा।")+" (पुराने दिन उदाहरण हैं, असली ऐप में अपने आप जुड़ेंगे।)";
+    $("cutnote").textContent=!S.cut?"अभी आखिरी कटिंग का हिसाब नहीं है। कटिंग होने के बाद यहाँ अपने आप दिखने लगेगा।":days>=25?"आपको "+days+" दिन हो गए, कटिंग का समय हो गया। आज ही नंबर ले लीजिए।":"आखिरी कटिंग "+days+" दिन पहले। अगली कटिंग करीब "+(30-days)+" दिन में। (यह हिसाब आपके फोन में ही रहता है।)";
+    var DN=["रवि","सोम","मंगल","बुध","गुरु","शुक्र","शनि"], hs=S.hist||{}, vals=[], tot=0, nn=0, bs=$("bars"); bs.textContent="";
+for(var x=0;x<7;x++){var key=dk(Date.now()-(6-x)*864e5), v=x===6?S.sum:((hs[key]||{}).s||0); vals.push(v); if(x<6&&hs[key]){tot+=v; nn++}}
+var mx=Math.max.apply(null,vals.concat([1])), av=nn?Math.round(tot/nn):0;
+for(x=0;x<7;x++){var c2=el("div",x===6?"td":""), bar=el("i"); bar.style.height=Math.round(vals[x]/mx*80)+"px"; c2.append(el("span",null,vals[x]),bar,el("span",null,DN[new Date(Date.now()-(6-x)*864e5).getDay()])); bs.appendChild(c2)}
+$("wknote").textContent=nn?"पिछले "+nn+" दिन का औसत ₹"+av+" रोज़। "+(S.sum>=av?"वाह! आज औसत से ऊपर हैं।":"आज ₹"+(av-S.sum)+" और हुए तो औसत पूरा।"):"अभी पिछले दिनों का हिसाब नहीं है। आज से हर दिन की कमाई यहाँ अपने आप जुड़ती जाएगी।";
     [].forEach.call($("sts").children,function(b){b.setAttribute("aria-pressed",+b.dataset.i===S.state)});
   }
   var STD=["ऊपर और किनारे दोनों तरफ बहुत छोटे बाल, सीधा और साफ़ लुक।","किनारों पर बाल धीरे-धीरे छोटे होते जाते हैं, ऊपर के बाल थोड़े बड़े।","एक तरफ माँग निकालकर बाल सलीके से सँवारे जाते हैं।","पूरे सिर पर एक जैसे छोटे बाल, संभालना आसान।","पसंद का स्टाइल खुद बता दीजिए या फोटो दिखाइए।"];
@@ -421,13 +423,13 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
   $("bo").addEventListener("click",function(){show("o")});
   [].forEach.call(document.querySelectorAll("[data-home]"),function(b){b.addEventListener("click",function(){show("s")})});
   $("go").addEventListener("click",function(){
-    var n=join(sel); S.app++; S.mine={n:n,svc:sel}; S.sq[n]=sel===1?-1:sty; if(sel!==1) S.ls=sty; save(); render();
+    var n=join(sel); S.mine={n:n,svc:sel}; S.sq[n]=sel===1?-1:sty; if(sel!==1) S.ls=sty; save(); render();
     say("आपका नंबर "+n+" पक्का हो गया।");
   });
   $("cancel").addEventListener("click",function(){S.mine=null; save(); render(); say("आपका नंबर रद्द हो गया।")});
   $("next").addEventListener("click",function(){
     if(S.idle) return;
-    var done=S.cur; S.cnt++; S.sum+=sv(done)[1];
+    var done=S.cur; S.cnt++; S.sum+=sv(done)[1]; if(S.nm&&S.nm[done])S.app++;
     if(S.cur<S.last) S.cur++; else S.idle=true;
     if(S.mine&&S.mine.n===done){if(S.mine.svc!==1)S.cut=Date.now(); S.mine=null; say("धन्यवाद! फिर आइए।")}
     else say(S.idle?"लाइन खत्म, कुर्सी खाली है।":"नंबर "+S.cur+" को बुलाया गया।");
@@ -484,6 +486,7 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
   },true);
   $("go").addEventListener("click",function(){
     if(S.mine)(S.nm=S.nm||{})[S.mine.n]=$("cname").value.trim().slice(0,20);
+    if(S.mine)(S.ts=S.ts||{})[S.mine.n]=Date.now();
     if(S.mine){if(sel!==1){if(hcSel!=null)(S.hc=S.hc||{})[S.mine.n]=HC[hcSel]; else S.sq[S.mine.n]=-1} save(); render()}
   });
   /* नाई के पैनल में ग्राहक के चुने कट की फोटो (दबाने पर चारों तरफ़ की फोटो खुलती हैं) */
@@ -498,7 +501,28 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
       var m=/नंबर (\d+)/.exec(r.textContent); if(!m)return; var x=bthumb(+m[1]); if(x)r.insertBefore(x,r.firstChild);
     });
   }
-  var render0=render; render=function(){render0(); $("tryon").hidden=!!S.mine; bthumbs()};
+  /* नाई के पैनल में: ऐप से कितने ग्राहकों ने नंबर लिया (आज और अब तक कुल) */
+  function appcnt(){
+    var ts=S.ts||{},today=new Date().toDateString(),a=0,b=0;
+    Object.keys(ts).forEach(function(k){var t=ts[k]; if(!t)return; b++; if(new Date(t).toDateString()===today)a++});
+    var q=$("appcnt"); if(!q){q=el("p","note"); q.id="appcnt"; var oc=$("oc"); oc.parentNode.insertBefore(q,oc.nextSibling)}
+    q.textContent="📱 ऐप से आज: "+a+" ग्राहक · अब तक कुल: "+b;
+  }
+  function dk(t){var d=new Date(t); return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+  function rollday(){
+    S.hist=S.hist||{}; var td=dk(Date.now());
+    if(S.day&&S.day!==td){ if(S.sum||S.cnt||S.app)S.hist[S.day]={s:S.sum,c:S.cnt,a:S.app}; S.sum=0; S.cnt=0; S.app=0 }
+    if(S.day!==td){S.day=td; save()}
+  }
+  var keep=null;
+  $("reset").addEventListener("click",function(e){
+    if(!confirm("पूरी लाइन खाली हो जाएगी (सबके नंबर मिट जाएँगे)। कमाई का हिसाब बना रहेगा। पक्का?")){e.stopImmediatePropagation(); return}
+    keep={sum:S.sum,cnt:S.cnt,app:S.app,hist:S.hist,day:S.day};
+  },true);
+  $("reset").addEventListener("click",function(){
+    if(keep){S.sum=keep.sum; S.cnt=keep.cnt; S.app=keep.app; S.hist=keep.hist; S.day=keep.day; keep=null; save(); render()}
+  });
+  var render0=render; render=function(){rollday(); render0(); $("tryon").hidden=!!S.mine; bthumbs(); appcnt()};
   tchips();
   /* ===== गैलरी समाप्त ===== */
   /* ===== साझा लाइन (Firebase Spark, मुफ़्त): config न हो तो पुराना ऑफ़लाइन तरीका ही चलता है ===== */
@@ -508,7 +532,7 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
   function apply(v){
     if(!v){shared=false; net("⚠ नाई जी ने अभी लाइन शुरू नहीं की"); seed(); return}
     shared=true; net("🟢 लाइन सबके फोन पर साझा है");
-    S.cur=v.cur||0; S.last=v.last||0; S.idle=!!v.idle; S.state=v.state||0; S.q=v.q||{}; S.nm=v.nm||{}; S.hc=v.hc||{}; S.sq={};
+    S.cur=v.cur||0; S.last=v.last||0; S.idle=!!v.idle; S.state=v.state||0; S.q=v.q||{}; S.nm=v.nm||{}; S.hc=v.hc||{}; S.ts=v.ts||{}; S.sq={};
     if(S.idle&&S.last>S.cur){S.cur++; S.idle=false}
     if(S.mine){
       if(S.mine.n>S.last)S.mine=null;
@@ -520,7 +544,7 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
     var M=fbM,tmo=new Promise(function(_,j){setTimeout(j,10000)});
     return Promise.race([M.runTransaction(M.ref(fbDb,"shop/last"),function(c){return (c||0)+1}).then(function(r){
       if(!r.committed)throw 0; var n=r.snapshot.val(),u={}; u["q/"+n]=svc; if(name)u["nm/"+n]=name; if(hn)u["hc/"+n]=hn;
-      return M.update(M.ref(fbDb,"shop"),u).then(function(){return n});
+      return M.update(M.ref(fbDb,"shop"),u).then(function(){ if(name){var o={}; o[n]=Date.now(); try{M.update(M.ref(fbDb,"shop/ts"),o).catch(function(){})}catch(x){}} return n});
     }),tmo]);
   }
   if(FB.config){
@@ -538,7 +562,7 @@ h2{margin:0 0 8px;font-size:20px;font-weight:700}
     if(!fbConn||!shared){say(!fbConn?"इंटरनेट नहीं है, अभी नंबर नहीं मिल सकता।":"नाई जी ने अभी लाइन शुरू नहीं की।"); return}
     var name=$("cname").value.trim().slice(0,20),svc=sel,hn=(svc!==1&&hcSel!=null)?HC[hcSel]:null;
     $("go").disabled=true;
-    fbJoin(svc,name,hn).then(function(n){S.app++; S.mine={n:n,svc:svc}; save(); say("आपका नंबर "+n+" पक्का हो गया।")})
+    fbJoin(svc,name,hn).then(function(n){S.mine={n:n,svc:svc}; save(); say("आपका नंबर "+n+" पक्का हो गया।")})
       .catch(function(){say("नंबर नहीं मिल पाया। फिर कोशिश कीजिए।")}).then(render);
   },true);
   $("wk").addEventListener("click",function(e){
